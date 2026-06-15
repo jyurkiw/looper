@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "looper"
+version = "0.1.0"
+description = "A delta-time-driven event registration loop driver"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = []
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: OS Independent",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: Games/Entertainment",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage      = "https://github.com/jyurkiw/looper"
+Documentation = "https://jyurkiw.github.io/looper"
+Repository    = "https://github.com/jyurkiw/looper"
+"Bug Tracker" = "https://github.com/jyurkiw/looper/issues"
+
+[project.optional-dependencies]
+dev  = ["pytest", "pytest-asyncio", "build"]
+docs = ["sphinx>=7", "myst-parser>=3", "furo", "sphinx-autodoc-typehints"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/looper"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"

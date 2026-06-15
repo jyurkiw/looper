@@ -1,0 +1,106 @@
+# Getting started
+
+## Installation
+
+```bash
+pip install looper
+```
+
+## Concepts
+
+| Concept | Description |
+|---------|-------------|
+| **Event queue** | An ordered list of named events dispatched in sequence, cycling back to the start. |
+| **Handler** | A callable registered to an event. Multiple handlers per event are called in registration order. |
+| **Delta time** | Microseconds elapsed since this specific event was last dispatched, passed as `dt: int`. |
+| **Context** | A single user-supplied object shared across every handler in the loop. |
+| **Payload** | Keyword args bound at `register()` time and forwarded to that handler on every call. |
+
+## Basic example
+
+```python
+from looper import Looper
+
+class GameState:
+    frame: int = 0
+
+state = GameState()
+loop = Looper(context=state)
+
+# Define events in dispatch order
+loop.add_event("input")
+loop.add_event("update")
+loop.add_event("render")
+
+def handle_input(event, dt, ctx):
+    pass  # read keyboard / mouse here
+
+def update(event, dt, ctx):
+    ctx.frame += 1
+    if ctx.frame >= 1000:
+        loop.stop()
+
+def render(event, dt, ctx):
+    pass  # draw here
+
+loop.register("input",  handle_input)
+loop.register("update", update)
+loop.register("render", render)
+
+loop.run()
+```
+
+## Payload binding
+
+Extra keyword arguments passed to `register()` are forwarded to that specific
+handler on every call:
+
+```python
+loop.register("update", apply_physics, gravity=9.8, drag=0.02)
+
+def apply_physics(event, dt, ctx, *, gravity, drag):
+    ctx.velocity -= gravity * (dt / 1_000_000)
+    ctx.velocity *= (1 - drag)
+```
+
+## Async usage
+
+Use `arun()` (or `run_once_async()` for a single pass) when running inside
+an asyncio event loop.  Both sync and async handlers are accepted:
+
+```python
+import asyncio
+from looper import Looper
+
+loop = Looper(context=None)
+loop.add_event("tick")
+
+async def async_tick(event, dt, ctx):
+    await asyncio.sleep(0)  # or any other async work
+
+loop.register("tick", async_tick)
+asyncio.run(loop.arun())
+```
+
+## Nesting loopers
+
+`run_once()` and `run_once_async()` dispatch all events once and return,
+making it easy to nest a sub-loop inside an outer loop's handler:
+
+```python
+inner = Looper(context=state)
+inner.add_event("physics")
+inner.register("physics", physics_step)
+
+outer = Looper(context=state)
+outer.add_event("update")
+
+def outer_update(event, dt, ctx):
+    inner.run_once()   # inner loop ticks once per outer tick
+
+outer.register("update", outer_update)
+outer.run()
+```
+
+Delta times are tracked independently per `Looper` instance, so nesting
+does not affect timing accuracy.
