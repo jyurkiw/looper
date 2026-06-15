@@ -16,6 +16,10 @@ extensions = [
 
 html_theme = "furo"
 
+# Emit a .nojekyll file so GitHub Pages doesn't suppress _static/ directories
+# if the output is ever served without the Actions-based deployment pipeline.
+html_extra_path = [".nojekyll"]
+
 # MyST: allow {eval-rst} and admonition directives inside .md files
 myst_enable_extensions = ["colon_fence"]
 

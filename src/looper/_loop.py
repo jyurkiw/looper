@@ -59,17 +59,40 @@ class Looper(Generic[T]):
     # Event queue management
     # ------------------------------------------------------------------
 
-    def add_event(self, name: str) -> None:
-        """Append a named event to the end of the dispatch queue.
+    def add_event(
+        self,
+        name: str,
+        *,
+        add_before: bool = True,
+        add_after: bool = True,
+    ) -> None:
+        """Append a named event — and optional bookend events — to the dispatch queue.
 
-        Events are dispatched in the order they are added.
+        By default three events are added in order:
+        ``before_<name>``, ``<name>``, and ``after_<name>``.  Set
+        *add_before* or *add_after* to ``False`` to suppress either bookend.
+
+        Bookend events work exactly like any other event: handlers can be
+        registered on them with :meth:`register`, and they receive the same
+        *event*, *dt*, and *context* arguments.
 
         Args:
             name: A unique string identifier for the event.
+            add_before: If ``True`` (default), prepend a ``before_<name>``
+                event immediately before *name* in the queue.
+            add_after: If ``True`` (default), append an ``after_<name>``
+                event immediately after *name* in the queue.
 
         Raises:
-            ValueError: If an event with *name* already exists.
+            ValueError: If any of the events to be added already exist.
         """
+        if add_before:
+            self._add_single_event(f"before_{name}")
+        self._add_single_event(name)
+        if add_after:
+            self._add_single_event(f"after_{name}")
+
+    def _add_single_event(self, name: str) -> None:
         if any(e.name == name for e in self._events):
             raise ValueError(f"Event {name!r} already exists")
         self._events.append(Event(name))

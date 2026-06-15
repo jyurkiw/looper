@@ -15,6 +15,7 @@ pip install looper
 | **Delta time** | Microseconds elapsed since this specific event was last dispatched, passed as `dt: int`. |
 | **Context** | A single user-supplied object shared across every handler in the loop. |
 | **Payload** | Keyword args bound at `register()` time and forwarded to that handler on every call. |
+| **Bookend events** | `add_event()` automatically adds `before_<name>` and `after_<name>` alongside each event. |
 
 ## Basic example
 
@@ -80,6 +81,33 @@ async def async_tick(event, dt, ctx):
 
 loop.register("tick", async_tick)
 asyncio.run(loop.arun())
+```
+
+## Before and after events
+
+Every call to `add_event("update")` automatically inserts three events into
+the dispatch queue:
+
+```
+before_update  →  update  →  after_update
+```
+
+Register handlers on the bookend events just like any other event:
+
+```python
+loop.add_event("update")
+
+loop.register("before_update", clear_input_buffer)
+loop.register("update",        run_simulation)
+loop.register("after_update",  flush_render_queue)
+```
+
+Suppress either bookend with the keyword arguments:
+
+```python
+loop.add_event("render", add_before=False)           # update, after_render only
+loop.add_event("debug",  add_after=False)            # before_debug, debug only
+loop.add_event("tick",   add_before=False, add_after=False)  # tick only
 ```
 
 ## Nesting loopers

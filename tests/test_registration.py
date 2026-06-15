@@ -44,6 +44,40 @@ def test_multiple_handlers_called_in_order():
     assert order == [1, 2, 3]
 
 
+def test_add_event_creates_before_and_after():
+    loop = Looper(context=None)
+    loop.add_event("update")
+    assert [e.name for e in loop._events] == ["before_update", "update", "after_update"]
+
+
+def test_add_event_add_before_false():
+    loop = Looper(context=None)
+    loop.add_event("update", add_before=False)
+    assert [e.name for e in loop._events] == ["update", "after_update"]
+
+
+def test_add_event_add_after_false():
+    loop = Looper(context=None)
+    loop.add_event("update", add_after=False)
+    assert [e.name for e in loop._events] == ["before_update", "update"]
+
+
+def test_add_event_no_bookends():
+    loop = Looper(context=None)
+    loop.add_event("update", add_before=False, add_after=False)
+    assert [e.name for e in loop._events] == ["update"]
+
+
+def test_before_after_dispatch_order():
+    loop = Looper(context=None)
+    loop.add_event("update")
+    fired: list[str] = []
+    for name in ("before_update", "update", "after_update"):
+        loop.register(name, lambda event, dt, ctx: fired.append(event))
+    loop.run_once()
+    assert fired == ["before_update", "update", "after_update"]
+
+
 def test_payload_forwarded_to_handler():
     loop = Looper(context=None)
     loop.add_event("tick")
