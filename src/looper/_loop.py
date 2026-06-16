@@ -6,7 +6,7 @@ import time
 from typing import Generic
 
 from ._event import Event
-from ._types import HandlerFn, T
+from ._types import ExitTestFn, HandlerFn, T
 
 
 class Looper(Generic[T]):
@@ -26,9 +26,25 @@ class Looper(Generic[T]):
     Async handlers are supported when using :meth:`run_once_async` or
     :meth:`arun`.
 
+    An optional exit condition can be checked at the start of every pass
+    (see :meth:`run_once` / :meth:`run_once_async`): if it evaluates to
+    ``True``, the pass is skipped and the loop stops.
+
     Args:
         context: A shared mutable object passed to every handler on
             every dispatch.  May be any type.
+        exit_value_name: Name of an attribute on *context* to watch.
+            Equivalent to passing
+            ``exit_test_func=lambda ctx: bool(getattr(ctx, exit_value_name))``.
+            Mutually exclusive with *exit_test_func*.
+        exit_test_func: A callable ``(context: T) -> bool`` (or an
+            ``async def`` returning ``bool``) evaluated at the start of
+            every pass.  The loop stops without dispatching events for
+            that pass if it returns ``True``.  Mutually exclusive with
+            *exit_value_name*.
+
+    Raises:
+        ValueError: If both *exit_value_name* and *exit_test_func* are given.
 
     Example::
 
@@ -49,11 +65,25 @@ class Looper(Generic[T]):
         loop.run()
     """
 
-    def __init__(self, context: T) -> None:
+    def __init__(
+        self,
+        context: T,
+        *,
+        exit_value_name: str | None = None,
+        exit_test_func: ExitTestFn[T] | None = None,
+    ) -> None:
+        if exit_value_name is not None and exit_test_func is not None:
+            raise ValueError(
+                "Pass only one of exit_value_name or exit_test_func, not both"
+            )
+        if exit_value_name is not None:
+            exit_test_func = lambda ctx: bool(getattr(ctx, exit_value_name))  # noqa: E731
+
         self._context = context
         self._events: list[Event] = []
         self._running = False
         self._last_time: dict[str, float] | None = None
+        self._exit_test_func: ExitTestFn[T] | None = exit_test_func
 
     # ------------------------------------------------------------------
     # Event queue management
@@ -168,9 +198,13 @@ class Looper(Generic[T]):
         instance, so nesting does not affect timing accuracy.
 
         Raises:
-            TypeError: If any registered handler is a coroutine function.
+            TypeError: If any registered handler is a coroutine function,
+                or if ``exit_test_func`` is a coroutine function.
                 Use :meth:`run_once_async` in an async context instead.
         """
+        if self._check_exit():
+            self.stop()
+            return
         self._ensure_timers()
         assert self._last_time is not None
         for event in self._events:
@@ -197,6 +231,9 @@ class Looper(Generic[T]):
             async def outer_update(event, dt, ctx):
                 await inner_loop.run_once_async()
         """
+        if await self._check_exit_async():
+            self.stop()
+            return
         self._ensure_timers()
         assert self._last_time is not None
         for event in self._events:
@@ -271,3 +308,21 @@ class Looper(Generic[T]):
         if self._last_time is None:
             now = time.perf_counter()
             self._last_time = {event.name: now for event in self._events}
+
+    def _check_exit(self) -> bool:
+        if self._exit_test_func is None:
+            return False
+        if inspect.iscoroutinefunction(self._exit_test_func):
+            raise TypeError(
+                f"exit_test_func {self._exit_test_func!r} is a coroutine "
+                "function; use run_once_async() or arun() in an async context"
+            )
+        return bool(self._exit_test_func(self._context))
+
+    async def _check_exit_async(self) -> bool:
+        if self._exit_test_func is None:
+            return False
+        result = self._exit_test_func(self._context)
+        if inspect.isawaitable(result):
+            result = await result
+        return bool(result)
