@@ -64,6 +64,44 @@ def apply_physics(event, dt, ctx, *, gravity, drag):
     ctx.velocity *= (1 - drag)
 ```
 
+## Exit conditions
+
+Instead of calling `loop.stop()` from inside a handler, you can give the
+`Looper` an exit condition to check automatically.  It's evaluated once at
+the start of every pass (before any events are dispatched); if it's `True`
+the loop stops without running that pass's handlers.
+
+Watch an attribute on the context object with `exit_value_name`:
+
+```python
+class State:
+    frame: int = 0
+    should_exit: bool = False
+
+state = State()
+loop = Looper(context=state, exit_value_name="should_exit")
+loop.add_event("update")
+
+def update(event, dt, ctx):
+    ctx.frame += 1
+    if ctx.frame >= 1000:
+        ctx.should_exit = True
+
+loop.register("update", update)
+loop.run()
+```
+
+Or supply a predicate directly with `exit_test_func`, which receives the
+context and may be `async`:
+
+```python
+loop = Looper(context=state, exit_test_func=lambda ctx: ctx.frame >= 1000)
+```
+
+`exit_value_name` and `exit_test_func` are mutually exclusive — passing
+both raises `ValueError`. Under the hood, `exit_value_name` just builds an
+`exit_test_func` for you.
+
 ## Async usage
 
 Use `arun()` (or `run_once_async()` for a single pass) when running inside
